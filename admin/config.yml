@@ -150,7 +150,10 @@ collections:
                   - { name: tag, label: 분류(태그), widget: string, required: false, hint: '위쪽 태그 버튼으로 묶입니다. 비워두면 항상 보입니다' }
                   - { name: heading, label: 소제목, widget: string, required: false }
                   - { name: filename, label: 상자 이름, widget: string, required: false }
-                  - { name: code, label: 내용, widget: text }
+                  - { name: desc, label: 짧은 설명, widget: text, required: false, hint: '링크만 올릴 때 한두 줄 소개로 쓰면 좋아요' }
+                  - { name: code, label: 내용, widget: text, required: false, hint: '비워두면 복사 상자 없이 링크 버튼만 나와요' }
+                  - { name: link, label: 공유 링크, widget: string, required: false, hint: 'OOC 사이트 같은 주소를 넣으면 아래에 바로가기 버튼이 생겨요' }
+                  - { name: link_label, label: 버튼 글자, widget: string, required: false, hint: '비워두면 "바로가기"로 나와요. 예) OOC 하러 가기' }
               - name: folds
                 label: 접히는 목록
                 summary: '접기 · {{fields.heading}}'
@@ -268,7 +271,9 @@ collections:
                       - { name: image, label: 사진, widget: image }
                       - { name: caption, label: 설명, widget: string, required: false }
                   - { name: filename, label: 복사 상자 이름, widget: string, required: false }
-                  - { name: code, label: 프롬프트 내용 (복사됨), widget: text }
+                  - { name: code, label: 프롬프트 내용 (복사됨), widget: text, required: false }
+                  - { name: link, label: 공유 링크, widget: string, required: false, hint: 'OOC 사이트 같은 주소를 넣으면 아래에 바로가기 버튼이 생겨요' }
+                  - { name: link_label, label: 버튼 글자, widget: string, required: false, hint: '비워두면 "바로가기"로 나와요. 예) OOC 하러 가기' }
               - name: widget
                 label: 위젯 (미리보기 + 링크)
                 summary: '위젯 · {{fields.name}}'
