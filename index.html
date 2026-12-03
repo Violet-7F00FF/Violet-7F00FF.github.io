@@ -4351,7 +4351,7 @@ document.addEventListener('click', function (e) {
     var b = res.body || {}, m = b.message || b.msg || '';
     if (/wrong password/.test(m)) return '비밀번호가 맞지 않아요.';
     if (/no password/.test(m)) return '비밀번호 없이 쓴 글이라 대댓글을 달 수 없어요.';
-    if (/not admin/.test(m)) return '주인장 계정으로 로그인해 주세요.';
+    if (/not admin/.test(m)) return OWNER + ' 계정으로 로그인해 주세요.';
     if (/no post/.test(m)) return '이미 지워진 글이에요.';
     if (/password length/.test(m)) return '비밀번호는 4~40자로 정해주세요.';
     if (/name length/.test(m)) return '닉네임은 20자까지 쓸 수 있어요.';
@@ -4373,6 +4373,7 @@ document.addEventListener('click', function (e) {
   function text(t) { return esc(t).replace(/\n/g, '<br>'); }
 
   var HEART = '<svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-heart"/></svg>';
+  var OWNER = '쿠키 몬스터';   // 내 답장에 보이는 이름 (바꾸고 싶으면 여기만 고치면 돼요)
 
   /* ---------- 그리기 ---------- */
   function render() {
@@ -4387,7 +4388,7 @@ document.addEventListener('click', function (e) {
       var thread = rs.map(function (r) {
         return '<li class="gbre' + (r.is_owner ? ' gbre--owner' : '') + '">' +
           '<div class="gb__top"><span class="gbre__who">' +
-          (r.is_owner ? HEART + '주인장' : '↳ ' + esc(p.name || '익명')) + '</span>' +
+          (r.is_owner ? HEART + esc(OWNER) : '↳ ' + esc(p.name || '익명')) + '</span>' +
           '<span class="gb__date">' + when(r.created_at) +
           (isAdmin ? '<button type="button" class="gbx" data-del="reply" data-id="' + esc(r.id) + '">지우기</button>' : '') +
           '</span></div>' +
@@ -4616,12 +4617,12 @@ document.addEventListener('click', function (e) {
     if (!adminEl) return;
     if (!newMode) { adminEl.innerHTML = ''; return; }
     if (isAdmin) {
-      adminEl.innerHTML = '<span class="gbadmin__on">' + HEART + '주인장 모드 · ' +
+      adminEl.innerHTML = '<span class="gbadmin__on">' + HEART + esc(OWNER) + ' 모드 · ' +
         '<button type="button" class="gbadmin__link" data-logout>로그아웃</button></span>';
       return;
     }
     if (!openForm) {
-      adminEl.innerHTML = '<button type="button" class="gbadmin__link" data-login-open>주인장 로그인</button>';
+      adminEl.innerHTML = '<button type="button" class="gbadmin__link" data-login-open>' + esc(OWNER) + ' 로그인</button>';
       return;
     }
     adminEl.innerHTML =
@@ -4650,7 +4651,7 @@ document.addEventListener('click', function (e) {
         }
         keepSession(fromAuth(res.body));
         return checkAdmin().then(function (ok) {
-          if (!ok) { note.textContent = '주인장으로 등록된 계정이 아니에요.'; keepSession(null); return; }
+          if (!ok) { note.textContent = OWNER + '(으)로 등록된 계정이 아니에요.'; keepSession(null); return; }
           renderAdmin();
           render();
         });
