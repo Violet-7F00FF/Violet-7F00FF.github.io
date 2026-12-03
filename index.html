@@ -1448,6 +1448,49 @@ mark.rose   { background: #ffe0ef; }
 
 .gblist { list-style: none; margin: 0; padding: 0; }
 
+/* ---------- 방명록 답글 ---------- */
+.gbform__row { display: flex; gap: 7px; }
+.gbform__row .gbin { flex: 1; min-width: 0; }
+.gbform__row .gbin[type="password"] { flex: 0 1 46%; }
+
+.gbre-list { list-style: none; margin: 9px 0 0; padding: 0; }
+.gbre {
+  margin-top: 7px;
+  padding: 8px 10px 9px;
+  background: rgba(255,255,255,0.72);
+  border: 2px solid var(--outline);
+}
+.gbre--owner { background: #fff; }
+.gbre .gb__top { margin-bottom: 4px; }
+.gbre__who { display: inline-flex; align-items: center; gap: 5px; font-family: var(--pixel); font-size: 10.5px; }
+.gbre__who svg { width: 13px; height: 13px; }
+.gbre .gb__msg { font-size: 12.5px; }
+
+.gbacts { display: flex; justify-content: flex-end; gap: 6px; margin-top: 8px; }
+.gbact, .gbx {
+  font-family: var(--mini); font-size: 10px; line-height: 1;
+  padding: 5px 9px; cursor: pointer; color: var(--ink);
+  background: #fff; border: 2px solid var(--outline);
+}
+.gbact:hover, .gbx:hover { background: var(--yellow-l); }
+.gbact--del:hover, .gbx:hover { background: var(--pink-l); }
+.gbx { margin-left: 6px; padding: 3px 6px; font-size: 9px; }
+
+.gbrform { margin-top: 8px; }
+.gbrform .gbin { margin-bottom: 6px; }
+.gbrform .gbin--area { min-height: 54px; }
+
+.gbadmin { margin-top: 14px; text-align: right; font-family: var(--mini); font-size: 10px; color: var(--sub); }
+.gbadmin__link {
+  padding: 0; font: inherit; color: var(--faint); cursor: pointer;
+  background: none; border: 0; text-decoration: underline; text-underline-offset: 2px;
+}
+.gbadmin__link:hover { color: var(--ink); }
+.gbadmin__on { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); }
+.gbadmin__on svg { width: 13px; height: 13px; }
+.gbadmin__form { margin-top: 8px; text-align: left; }
+.gbadmin__form .gbform__foot { margin-top: 2px; }
+
 .gblist .empty { display: block; }
 
 .tiny {
@@ -2513,16 +2556,20 @@ mark.rose   { background: #ffe0ef; }
       <div id="gbExtra"></div>
 
       <div class="gbform" id="gbForm">
-        <input type="text" id="gbName" class="gbin" maxlength="20" placeholder="닉네임">
+        <div class="gbform__row">
+          <input type="text" id="gbName" class="gbin" maxlength="20" placeholder="닉네임">
+          <input type="password" id="gbPw" class="gbin" maxlength="40" placeholder="비밀번호 (선택)" autocomplete="new-password">
+        </div>
         <textarea id="gbMsg" class="gbin gbin--area" maxlength="500" rows="3"
                   placeholder="하고 싶은 말을 남겨주세요"></textarea>
         <div class="gbform__foot">
-          <p class="gbnote" id="gbNote"></p>
+          <p class="gbnote" id="gbNote">비밀번호를 정해두면 답장에 대댓글을 달 수 있어요.</p>
           <button type="button" class="btn" id="gbSend">남기기</button>
         </div>
       </div>
 
       <ul class="gblist" id="gbList"></ul>
+      <div class="gbadmin" id="gbAdmin"></div>
     </div>
   </section>
 
@@ -4270,10 +4317,25 @@ document.addEventListener('click', function (e) {
       esc(msg).slice(0, 140);
   }
 
-  function req(method, url, body) {
+  var pwEl = document.getElementById('gbPw');
+  var adminEl = document.getElementById('gbAdmin');
+  var RPC = base + '/rest/v1/rpc/';
+  var RAPI = base + '/rest/v1/guestbook_replies';
+  var AUTH = base + '/auth/v1';
+  var SKEY = 'cm-gb-session';
+  var HINT = noteEl.textContent;
+
+  var posts = [], replies = {};
+  var newMode = true;      // 답글 기능 SQL 을 실행했는지 (안 했으면 예전처럼만 동작)
+  var session = null, isAdmin = false, loaded = false;
+
+  function req(method, url, body, token) {
+    var h = {};
+    for (var k in HEAD) h[k] = HEAD[k];
+    if (token) h['Authorization'] = 'Bearer ' + token;
     return fetch(url, {
       method: method,
-      headers: HEAD,
+      headers: h,
       body: body ? JSON.stringify(body) : undefined
     }).then(function (r) {
       return r.text().then(function (txt) {
@@ -4282,6 +4344,20 @@ document.addEventListener('click', function (e) {
         return { ok: r.ok, status: r.status, body: json };
       });
     });
+  }
+
+  /* 답글 기능 쪽 오류를 사람이 읽을 수 있게 */
+  function explainGb(res, limit) {
+    var b = res.body || {}, m = b.message || b.msg || '';
+    if (/wrong password/.test(m)) return '비밀번호가 맞지 않아요.';
+    if (/no password/.test(m)) return '비밀번호 없이 쓴 글이라 대댓글을 달 수 없어요.';
+    if (/not admin/.test(m)) return '주인장 계정으로 로그인해 주세요.';
+    if (/no post/.test(m)) return '이미 지워진 글이에요.';
+    if (/password length/.test(m)) return '비밀번호는 4~40자로 정해주세요.';
+    if (/name length/.test(m)) return '닉네임은 20자까지 쓸 수 있어요.';
+    if (/message length/.test(m)) return '내용은 ' + (limit || 300) + '자까지 쓸 수 있어요.';
+    if (b.code === 'PGRST202' || res.status === 404) return '답글 기능이 아직 연결되지 않았어요. (SQL 실행 필요)';
+    return explain(res.status, b);
   }
 
   function when(iso) {
@@ -4294,53 +4370,129 @@ document.addEventListener('click', function (e) {
       String(d.getMinutes()).padStart(2, '0');
   }
 
-  function render(rows) {
-    if (!rows.length) {
+  function text(t) { return esc(t).replace(/\n/g, '<br>'); }
+
+  var HEART = '<svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-heart"/></svg>';
+
+  /* ---------- 그리기 ---------- */
+  function render() {
+    if (!posts.length) {
       say('아직 남겨진 글이 없어요.<br>첫 번째로 인사를 남겨주세요!');
       return;
     }
-    listEl.innerHTML = rows.map(function (r) {
-      return '<li class="gb"><div class="gb__top">' +
-        '<span class="gb__name">' + esc(r.name || '익명') + '</span>' +
-        '<span class="gb__date">' + when(r.created_at) + '</span></div>' +
-        '<p class="gb__msg">' + esc(r.message).replace(/\n/g, '<br>') + '</p></li>';
+    listEl.innerHTML = posts.map(function (p) {
+      var rs = replies[p.id] || [];
+      var ownerSaid = rs.some(function (r) { return r.is_owner; });
+
+      var thread = rs.map(function (r) {
+        return '<li class="gbre' + (r.is_owner ? ' gbre--owner' : '') + '">' +
+          '<div class="gb__top"><span class="gbre__who">' +
+          (r.is_owner ? HEART + '주인장' : '↳ ' + esc(p.name || '익명')) + '</span>' +
+          '<span class="gb__date">' + when(r.created_at) +
+          (isAdmin ? '<button type="button" class="gbx" data-del="reply" data-id="' + esc(r.id) + '">지우기</button>' : '') +
+          '</span></div>' +
+          '<p class="gb__msg">' + text(r.message) + '</p></li>';
+      }).join('');
+
+      var acts = '';
+      if (newMode && p.id != null) {
+        if (isAdmin) {
+          acts = '<button type="button" class="gbact" data-act="owner">답장</button>' +
+            '<button type="button" class="gbact gbact--del" data-del="post" data-id="' + esc(p.id) + '">지우기</button>';
+        } else if (p.has_pw && ownerSaid) {
+          acts = '<button type="button" class="gbact" data-act="writer">대댓글</button>';
+        }
+      }
+
+      return '<li class="gb"' + (p.id != null ? ' data-post="' + esc(p.id) + '"' : '') + '>' +
+        '<div class="gb__top">' +
+        '<span class="gb__name">' + esc(p.name || '익명') + '</span>' +
+        '<span class="gb__date">' + when(p.created_at) + '</span></div>' +
+        '<p class="gb__msg">' + text(p.message) + '</p>' +
+        (thread ? '<ul class="gbre-list">' + thread + '</ul>' : '') +
+        (acts ? '<div class="gbacts">' + acts + '</div>' : '') +
+        '</li>';
     }).join('');
   }
 
-  function load() {
-    say('불러오는 중...');
-    req('GET', API + '?select=name,message,created_at&order=created_at.desc&limit=100')
+  /* ---------- 불러오기 ---------- */
+  var COLS_NEW = 'id,name,message,created_at,has_pw';
+  var COLS_OLD = 'name,message,created_at';
+
+  function loadReplies() {
+    replies = {};
+    var ids = posts.map(function (p) { return p.id; }).filter(function (x) { return x != null; });
+    if (!newMode || !ids.length) return Promise.resolve();
+    return req('GET', RAPI + '?select=id,post_id,is_owner,message,created_at' +
+      '&post_id=in.(' + ids.join(',') + ')&order=created_at.asc')
+      .then(function (res) {
+        if (!res.ok || !Array.isArray(res.body)) return;
+        res.body.forEach(function (r) {
+          (replies[r.post_id] = replies[r.post_id] || []).push(r);
+        });
+      })
+      .catch(function () {});
+  }
+
+  function load(quiet) {
+    if (!quiet) say('불러오는 중...');
+    var q = '&order=created_at.desc&limit=100';
+    req('GET', API + '?select=' + (newMode ? COLS_NEW : COLS_OLD) + q)
+      .then(function (res) {
+        // 아직 SQL 을 실행하지 않았으면 예전 방식으로
+        if (!res.ok && newMode && res.body &&
+            (res.body.code === '42703' || /has_pw|column/i.test(res.body.message || ''))) {
+          newMode = false;
+          return req('GET', API + '?select=' + COLS_OLD + q);
+        }
+        return res;
+      })
       .then(function (res) {
         if (!res.ok) { say(explain(res.status, res.body)); return; }
-        render(Array.isArray(res.body) ? res.body : []);
+        posts = Array.isArray(res.body) ? res.body : [];
+        loaded = true;
+        return loadReplies().then(function () { render(); renderAdmin(); });
       })
       .catch(function () { say('인터넷 연결을 확인해 주세요.'); });
   }
 
+  /* ---------- 글 남기기 ---------- */
   var sending = false;
 
   function submit() {
     if (sending) return;
     var name = nameEl.value.trim().slice(0, 20);
     var msg = msgEl.value.trim().slice(0, 500);
+    var pw = pwEl ? pwEl.value : '';
 
     if (!name) { noteEl.textContent = '닉네임을 적어주세요.'; nameEl.focus(); return; }
     if (!msg) { noteEl.textContent = '내용을 적어주세요.'; msgEl.focus(); return; }
+    if (pw && (pw.length < 4 || pw.length > 40)) {
+      noteEl.textContent = '비밀번호는 4~40자로 정해주세요.'; pwEl.focus(); return;
+    }
 
     sending = true;
     sendEl.disabled = true;
     noteEl.textContent = '남기는 중...';
 
-    req('POST', API, { name: name, message: msg })
-      .then(function (res) {
-        if (!res.ok) {
-          noteEl.textContent = '남기지 못했어요.';
-          say(explain(res.status, res.body));
-          return;
-        }
+    var go = newMode
+      ? req('POST', RPC + 'gb_write', { p_name: name, p_message: msg, p_password: pw || null })
+          .then(function (res) {
+            // 함수가 아직 없으면 예전 방식으로 남김
+            if (!res.ok && res.body && (res.body.code === 'PGRST202' || res.status === 404)) {
+              newMode = false;
+              return req('POST', API, { name: name, message: msg });
+            }
+            return res;
+          })
+      : req('POST', API, { name: name, message: msg });
+
+    go.then(function (res) {
+        if (!res.ok) { noteEl.innerHTML = explainGb(res, 500); return; }
         msgEl.value = '';
+        if (pwEl) pwEl.value = '';
         noteEl.textContent = '남겨졌어요. 고마워요!';
-        load();
+        load(true);
       })
       .catch(function () { noteEl.textContent = '인터넷 연결을 확인해 주세요.'; })
       .then(function () {
@@ -4349,7 +4501,188 @@ document.addEventListener('click', function (e) {
       });
   }
 
+  /* ---------- 답장 · 대댓글 칸 ---------- */
+  function openForm(li, mode) {
+    var old = listEl.querySelector('.gbrform');
+    if (old) {
+      var same = old.parentNode === li && old.dataset.mode === mode;
+      old.remove();
+      if (same) return;                      // 같은 버튼을 다시 누르면 닫힘
+    }
+    var f = document.createElement('div');
+    f.className = 'gbrform';
+    f.dataset.mode = mode;
+    f.innerHTML =
+      '<textarea class="gbin gbin--area" maxlength="300" rows="2" placeholder="' +
+      (mode === 'owner' ? '답장을 적어주세요' : '대댓글을 적어주세요') + '"></textarea>' +
+      (mode === 'writer'
+        ? '<input type="password" class="gbin" maxlength="40" placeholder="글 쓸 때 정한 비밀번호" autocomplete="current-password">'
+        : '') +
+      '<div class="gbform__foot"><p class="gbnote"></p>' +
+      '<button type="button" class="btn" data-send>보내기</button></div>';
+    var acts = li.querySelector('.gbacts');
+    li.insertBefore(f, acts ? acts.nextSibling : null);
+    f.querySelector('textarea').focus();
+  }
+
+  function sendReply(f) {
+    var li = f.closest('[data-post]');
+    var note = f.querySelector('.gbnote');
+    var btn = f.querySelector('[data-send]');
+    var msg = f.querySelector('textarea').value.trim().slice(0, 300);
+    var pwIn = f.querySelector('input[type="password"]');
+    if (!msg) { note.textContent = '내용을 적어주세요.'; return; }
+    if (pwIn && !pwIn.value) { note.textContent = '비밀번호를 넣어주세요.'; pwIn.focus(); return; }
+
+    btn.disabled = true;
+    note.textContent = '보내는 중...';
+    var id = li.dataset.post;
+    var go = f.dataset.mode === 'owner'
+      ? token().then(function (t) {
+          return req('POST', RPC + 'gb_reply_owner', { p_post: id, p_message: msg }, t);
+        })
+      : req('POST', RPC + 'gb_reply_writer', { p_post: id, p_password: pwIn.value, p_message: msg });
+
+    go.then(function (res) {
+        if (!res.ok) { note.innerHTML = explainGb(res, 300); btn.disabled = false; return; }
+        load(true);
+      })
+      .catch(function () { note.textContent = '인터넷 연결을 확인해 주세요.'; btn.disabled = false; });
+  }
+
+  function remove(kind, id) {
+    if (!confirm(kind === 'post' ? '이 방명록 글을 지울까요?\n딸린 답글도 함께 지워져요.' : '이 답글을 지울까요?')) return;
+    token().then(function (t) {
+      return req('POST', RPC + 'gb_delete', { p_kind: kind, p_id: String(id) }, t);
+    }).then(function (res) {
+      if (!res.ok) { alert(explainGb(res).replace(/<[^>]+>/g, ' ')); return; }
+      load(true);
+    });
+  }
+
+  listEl.addEventListener('click', function (e) {
+    var t = e.target;
+    var act = t.closest('[data-act]');
+    if (act) { openForm(act.closest('[data-post]'), act.dataset.act); return; }
+    var del = t.closest('[data-del]');
+    if (del) { remove(del.dataset.del, del.dataset.id); return; }
+    var send = t.closest('[data-send]');
+    if (send) sendReply(send.closest('.gbrform'));
+  });
+
+  /* ---------- 주인장 로그인 ---------- */
+  function readSession() {
+    try { session = JSON.parse(localStorage.getItem(SKEY) || 'null'); } catch (e) { session = null; }
+  }
+  function keepSession(sess) {
+    session = sess;
+    try {
+      if (sess) localStorage.setItem(SKEY, JSON.stringify(sess));
+      else localStorage.removeItem(SKEY);
+    } catch (e) {}
+  }
+  function fromAuth(b) {
+    return {
+      access: b.access_token,
+      refresh: b.refresh_token,
+      exp: Date.now() + ((b.expires_in || 3600) * 1000)
+    };
+  }
+
+  // 로그인 열쇠가 곧 끝나면 새로 받아옴
+  function token() {
+    if (!session) return Promise.resolve(null);
+    if (session.exp - Date.now() > 60000) return Promise.resolve(session.access);
+    return req('POST', AUTH + '/token?grant_type=refresh_token', { refresh_token: session.refresh })
+      .then(function (res) {
+        if (!res.ok || !res.body || !res.body.access_token) { keepSession(null); isAdmin = false; return null; }
+        keepSession(fromAuth(res.body));
+        return session.access;
+      })
+      .catch(function () { return null; });
+  }
+
+  function checkAdmin() {
+    return token().then(function (t) {
+      if (!t) { isAdmin = false; return false; }
+      return req('POST', RPC + 'gb_is_admin', {}, t).then(function (res) {
+        isAdmin = !!(res.ok && res.body === true);
+        return isAdmin;
+      });
+    }).catch(function () { isAdmin = false; return false; });
+  }
+
+  function renderAdmin(openForm) {
+    if (!adminEl) return;
+    if (!newMode) { adminEl.innerHTML = ''; return; }
+    if (isAdmin) {
+      adminEl.innerHTML = '<span class="gbadmin__on">' + HEART + '주인장 모드 · ' +
+        '<button type="button" class="gbadmin__link" data-logout>로그아웃</button></span>';
+      return;
+    }
+    if (!openForm) {
+      adminEl.innerHTML = '<button type="button" class="gbadmin__link" data-login-open>주인장 로그인</button>';
+      return;
+    }
+    adminEl.innerHTML =
+      '<div class="gbadmin__form">' +
+      '<div class="gbform__row">' +
+      '<input type="email" class="gbin" placeholder="이메일" autocomplete="username" data-email>' +
+      '<input type="password" class="gbin" placeholder="비밀번호" autocomplete="current-password" data-pw>' +
+      '</div>' +
+      '<div class="gbform__foot"><p class="gbnote" data-note></p>' +
+      '<span><button type="button" class="gbadmin__link" data-login-close>취소</button> ' +
+      '<button type="button" class="btn" data-login>로그인</button></span></div></div>';
+    adminEl.querySelector('[data-email]').focus();
+  }
+
+  function login() {
+    var email = adminEl.querySelector('[data-email]').value.trim();
+    var pw = adminEl.querySelector('[data-pw]').value;
+    var note = adminEl.querySelector('[data-note]');
+    if (!email || !pw) { note.textContent = '이메일과 비밀번호를 넣어주세요.'; return; }
+    note.textContent = '확인하는 중...';
+    req('POST', AUTH + '/token?grant_type=password', { email: email, password: pw })
+      .then(function (res) {
+        if (!res.ok || !res.body || !res.body.access_token) {
+          note.textContent = '이메일이나 비밀번호가 맞지 않아요.';
+          return;
+        }
+        keepSession(fromAuth(res.body));
+        return checkAdmin().then(function (ok) {
+          if (!ok) { note.textContent = '주인장으로 등록된 계정이 아니에요.'; keepSession(null); return; }
+          renderAdmin();
+          render();
+        });
+      })
+      .catch(function () { note.textContent = '인터넷 연결을 확인해 주세요.'; });
+  }
+
+  function logout() {
+    var t = session && session.access;
+    if (t) req('POST', AUTH + '/logout', {}, t).catch(function () {});
+    keepSession(null);
+    isAdmin = false;
+    renderAdmin();
+    render();
+  }
+
+  if (adminEl) {
+    adminEl.addEventListener('click', function (e) {
+      if (e.target.closest('[data-login-open]')) renderAdmin(true);
+      else if (e.target.closest('[data-login-close]')) renderAdmin();
+      else if (e.target.closest('[data-login]')) login();
+      else if (e.target.closest('[data-logout]')) logout();
+    });
+    adminEl.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && e.target.matches('[data-email], [data-pw]')) login();
+    });
+  }
+
   sendEl.addEventListener('click', submit);
+
+  readSession();
+  if (session) checkAdmin().then(function () { if (loaded) render(); renderAdmin(); });
   load();
 
 }());
