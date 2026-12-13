@@ -1956,8 +1956,10 @@ mark.rose   { background: #ffe0ef; }
     box-shadow: 4px 4px 0 rgba(43,30,82,0.38);
   }
 
-  .win__bar { cursor: default; }
-  .win__body { max-height: none; }
+  /* 모바일에선 창을 끌지 않고 창 안쪽도 따로 스크롤하지 않으니,
+     창 위를 쓸어도 페이지 전체가 내려가게 */
+  .win__bar { cursor: default; touch-action: auto; }
+  .win__body { max-height: none; overflow: visible; overscroll-behavior: auto; }
 
   .taskbar { position: fixed; }
   .startmenu { position: fixed; }
