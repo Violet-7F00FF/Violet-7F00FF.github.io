@@ -820,6 +820,26 @@
       "link_label": ""
     },
     {
+      "type": "code",
+      "tag": "ooc",
+      "heading": "👻우우~ 아주아주 무서운 괴담이다!!",
+      "filename": "ooc",
+      "desc": "",
+      "code": "💜pc와 npc의 일상을 주변 사람들이 오해하여 괴담을 적은 신문을 만드는 ooc입니다.\n\n💿ooc 사용방법\nStep 1. 사이트를 통해 ooc를 복사한 후, AI 채팅에 보낸다.\nStep 2. 전달받은 답변을 답변 칸에 넣어 확인한다.",
+      "link": "https://violet-7f00ff.github.io/Cookie-B-A-ooc11",
+      "link_label": ""
+    },
+    {
+      "type": "code",
+      "tag": "ooc",
+      "heading": "✈️네 마음으로 향하는 여행!",
+      "filename": "ooc",
+      "desc": "",
+      "code": "💜pc와 npc가 함께 보낸 나날을 여행으로 남긴 여권을 만드는 ooc입니다.\n\n💿ooc 사용방법\nStep 1. 사이트를 통해 ooc를 복사한 후, AI 채팅에 보낸다.\nStep 2. 전달받은 답변을 답변 칸에 넣어 확인한다.",
+      "link": "https://violet-7f00ff.github.io/Cookie-B-A-ooc12",
+      "link_label": ""
+    },
+    {
       "type": "promptcard",
       "tag": "프롬프트",
       "heading": "🍦일단 어린이 손에 아이스크림부터 쥐어주죠 → 녹앗는데요??",
