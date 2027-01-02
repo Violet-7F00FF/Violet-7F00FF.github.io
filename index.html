@@ -268,7 +268,7 @@ svg { shape-rendering: crispEdges; }
   width: calc(var(--ico-size, 44px) + 42px);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--ico-gap, 8px);
 }
 
 a.dockbtn { text-decoration: none; }
@@ -293,6 +293,7 @@ a.dockbtn { text-decoration: none; }
   color: #fff;
   font-family: var(--mini);
   font-size: var(--ico-font, 10px);
+  line-height: 13px;            /* 버튼이든 링크든, 글꼴이 늦게 떠도 높이가 같게 */
   letter-spacing: 0.05em;
   text-shadow: 1px 1px 0 var(--outline), -1px 1px 0 var(--outline),
                1px -1px 0 var(--outline), -1px -1px 0 var(--outline);
@@ -3008,10 +3009,12 @@ var SUPABASE_KEY = window.SUPABASE_KEY || '';
     var mainItems = slice(main.children);
     var sideItems = slice(side.children);
     var extras = [];                 // 모자랄 때 만드는 세 번째 이후 줄
-    var SIZES = [44, 40, 36];   // 이보다 더 줄이지 않고, 넘치면 다음 줄로
-    var GAP = 8, COLGAP = 6, LEFT = 16, TOP = 20;
+    // [아이콘 크기, 사이 간격] — 마지막 값보다 더 줄이지 않고, 넘치면 다음 줄로
+    var SIZES = [[44, 8], [40, 8], [36, 8], [36, 6], [36, 4]];
+    var COLGAP = 6, LEFT = 16, TOP = 20;
 
-    function setSize(px) {
+    function setSize(px, gap) {
+      desk.style.setProperty('--ico-gap', gap + 'px');
       desk.style.setProperty('--ico-size', px + 'px');
       desk.style.setProperty('--ico-font', (px <= 32 ? 9 : 10) + 'px');
     }
@@ -3038,6 +3041,7 @@ var SUPABASE_KEY = window.SUPABASE_KEY || '';
       if (isMobile()) {
         desk.style.removeProperty('--ico-size');
         desk.style.removeProperty('--ico-font');
+        desk.style.removeProperty('--ico-gap');
         sideItems.forEach(function (el) { main.appendChild(el); });
         return;
       }
@@ -3049,7 +3053,8 @@ var SUPABASE_KEY = window.SUPABASE_KEY || '';
 
       // 1) 먼저 아이콘을 조금씩 줄여서 지금 줄 수 그대로 들어가는지 봄
       for (var i = 0; i < SIZES.length; i++) {
-        setSize(SIZES[i]);
+        var GAP = SIZES[i][1];
+        setSize(SIZES[i][0], GAP);
         var bh = all[0].offsetHeight || 70;
         cap = Math.max(1, Math.floor((H + GAP) / (bh + GAP)));
         if (cap >= mainItems.length && cap >= sideItems.length) { fits = true; break; }
