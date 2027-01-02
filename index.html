@@ -311,6 +311,17 @@ a.dockbtn { text-decoration: none; }
   border-color: #fff;
 }
 
+/* 다른 페이지로 가는 아이콘은 올리면 청보라 글씨 (어두운 바탕에서 읽히게 테두리는 흰색) */
+a.dockbtn:hover,
+a.dockbtn:focus-visible {
+  color: #5b2be0;
+  text-shadow: 1px 1px 0 #fff, -1px 1px 0 #fff,
+               1px -1px 0 #fff, -1px -1px 0 #fff;
+}
+
+/* 두 낱말 이름도 한 줄로 */
+.dockbtn__t { white-space: nowrap; letter-spacing: 0; }
+
 /* ---------- 창 ---------- */
 
 .win {
@@ -2161,6 +2172,9 @@ mark.rose   { background: #ffe0ef; }
   </nav>
 
   <nav class="dock dock--side" aria-label="바로가기 2">
+    <a class="dockbtn" href="https://violet-7f00ff.github.io/Cookie-B-A/" target="_blank" rel="noopener">
+      <span class="ico"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-card"/></svg></span><span class="dockbtn__t">PROFILE MAKER</span>
+    </a>
     <button type="button" class="dockbtn" data-open="link">
       <span class="ico"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-cookie"/></svg></span>COOKIE
     </button>
@@ -2679,6 +2693,7 @@ mark.rose   { background: #ffe0ef; }
       <li><a href="shot.html"><span class="startmenu__sym"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-cam"/></svg></span>HTML 발췌기</a></li>
       <li><a href="chat.html"><span class="startmenu__sym"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-chat"/></svg></span>채팅 발췌기</a></li>
       <li><a href="clean.html"><span class="startmenu__sym"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-broom"/></svg></span>이미지 세탁기</a></li>
+      <li><a href="https://violet-7f00ff.github.io/Cookie-B-A/" target="_blank" rel="noopener"><span class="startmenu__sym"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-card"/></svg></span>성향표 메이커</a></li>
       <li><button type="button" data-open="link"><span class="startmenu__sym"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-cookie"/></svg></span>쿠키</button></li>
       <li><button type="button" data-open="guest"><span class="startmenu__sym"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-pencil"/></svg></span>방명록</button></li>
       <li><a class="strong" href="admin/" target="_blank" rel="noopener"><span class="startmenu__sym"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-heartv"/></svg></span>관리자</a></li>
